@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Smart Resume Analyzer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+    color: #1e293b;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .container { max-width: 1100px; margin: 0 auto; }
+  header {
+    background: #fff;
+    padding: 28px;
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+    margin-bottom: 24px;
+    text-align: center;
+  }
+  header h1 { font-size: 2rem; color: #1e293b; }
+  header p { color: #64748b; margin-top: 8px; font-size: 0.95rem; }
+
+  .grid { display: grid; grid-template-columns: 1fr; gap: 24px; }
+  @media (min-width: 900px) { .grid { grid-template-columns: 3fr 2fr; } }
+
+  .card {
+    background: #fff;
+    padding: 24px;
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+  }
+  .card h2 { margin-bottom: 14px; font-size: 1.2rem; color: #1e293b; }
+
+  textarea {
+    width: 100%;
+    min-height: 320px;
+    padding: 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    font-size: 0.95rem;
+    font-family: inherit;
+    resize: vertical;
+    background: #f8fafc;
+    transition: 0.2s;
+  }
+  textarea:focus {
+    outline: none;
+    border-color: #6366f1;
+    background: #fff;
+    box-shadow: 0 0 0 4px rgba(99,102,241,0.15);
+  }
+
+  .actions { margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap; }
+  button {
+    padding: 12px 22px;
+    border: none;
+    border-radius: 12px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s ease;
+  }
+  .btn-primary {
+    background: #6366f1;
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(99,102,241,0.35);
+  }
+  .btn-primary:hover { background: #4f46e5; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(99,102,241,0.4); }
+  .btn-secondary { background: #f1f5f9; color: #334155; }
+  .btn-secondary:hover { background: #e2e8f0; }
+
+  .placeholder {
+    border: 2px dashed #e2e8f0;
+    border-radius: 12px;
+    padding: 40px 20px;
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.9rem;
+  }
+
+  .section { margin-top: 20px; }
+  .section h3 { font-size: 0.95rem; color: #475569; margin-bottom: 8px; }
+
+  .score-row { display: flex; justify-content: space-between; align-items: baseline; }
+  .score-row .score { font-size: 1.8rem; font-weight: 700; color: #1e293b; }
+  .score-row .score small { font-size: 0.85rem; color: #94a3b8; font-weight: 500; }
+  .progress {
+    margin-top: 8px;
+    width: 100%;
+    height: 12px;
+    background: #f1f5f9;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress > div {
+    height: 100%;
+    width: 0;
+    border-radius: 999px;
+    transition: width 1s ease-out;
+  }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    background: #eef2ff;
+    color: #4338ca;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  ul.list { list-style: none; }
+  ul.list li {
+    display: flex;
+    gap: 8px;
+    padding: 4px 0;
+    font-size: 0.9rem;
+    color: #334155;
+  }
+  ul.list li::before { margin-top: 2px; }
+  ul.strengths li::before { content: "●"; color: #10b981; }
+  ul.suggestions li::before { content: "▲"; color: #f59e0b; }
+
+  .results { animation: fadeUp 0.5s ease both; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  footer { text-align: center; margin-top: 24px; color: #94a3b8; font-size: 0.8rem; }
+</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🤖 Smart Resume Analyzer</h1>
+      <p>Paste your resume to detect skills, strengths, suggestions, and get a score out of 100.</p>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>📝 Your Resume</h2>
+        <textarea id="resume" placeholder="Paste your full resume text here..."></textarea>
+        <div class="actions">
+          <button class="btn-primary" onclick="analyzeResume()">🔍 Analyze Resume</button>
+          <button class="btn-secondary" onclick="clearAll()">Clear</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>📊 Analysis</h2>
+        <div id="output">
+          <div class="placeholder">Your results will appear here once you analyze a resume.</div>
+        </div>
+      </div>
+    </div>
+
+    <footer>Runs entirely in your browser. No data is uploaded.</footer>
+  </div>
+
+<script>
+  const SKILLS = ["Java","Python","HTML","CSS","JavaScript","SQL","C","C++","React","Node.js"];
+
+  function analyze(text) {
+    const lower = text.toLowerCase();
+    const skills = SKILLS.filter(s => {
+      const needle = s.toLowerCase().replace(/[+.]/g, "\\$&");
+      const re = new RegExp(`(^|[^a-z0-9+#.])${needle}([^a-z0-9+#.]|$)`, "i");
+      return re.test(lower);
+    });
+
+    const strengths = [], suggestions = [];
+    if (skills.length >= 5) strengths.push("Strong Technical Skill Set");
+    else suggestions.push("Add more relevant technical skills (aim for 5+).");
+
+    const hasProjects = /\bprojects?\b/i.test(text);
+    hasProjects ? strengths.push("Projects Included") : suggestions.push("Include a Projects section showcasing your work.");
+
+    const hasIntern = /\bintern(ship)?s?\b/i.test(text);
+    hasIntern ? strengths.push("Internship Experience Found") : suggestions.push("Mention internship experience to strengthen your profile.");
+
+    const hasCert = /\bcertif(ication|icate|ied)s?\b/i.test(text);
+    hasCert ? strengths.push("Certifications Included") : suggestions.push("Add certifications relevant to your target role.");
+
+    const hasEdu = /\b(education|bachelor|master|b\.?tech|m\.?tech|degree|university|college)\b/i.test(text);
+    if (!hasEdu) suggestions.push("Include an Education section with your degree and institution.");
+
+    const hasContact = /(@|\bphone\b|\bemail\b|linkedin|github)/i.test(text);
+    if (!hasContact) suggestions.push("Add contact info (email, phone, LinkedIn/GitHub).");
+
+    const hasSummary = /\b(summary|objective|profile)\b/i.test(text);
+    if (!hasSummary) suggestions.push("Add a short professional summary at the top.");
+
+    let score = Math.min(skills.length, 10) * 5;
+    score += hasProjects ? 12 : 0;
+    score += hasIntern ? 10 : 0;
+    score += hasCert ? 8 : 0;
+    score += hasEdu ? 8 : 0;
+    score += hasContact ? 7 : 0;
+    score += hasSummary ? 5 : 0;
+    if (text.trim().split(/\s+/).length < 80) score = Math.max(0, score - 15);
+    score = Math.max(0, Math.min(100, score));
+
+    return { skills, strengths, suggestions, score };
+  }
+
+  function analyzeResume() {
+    const text = document.getElementById("resume").value.trim();
+    const out = document.getElementById("output");
+    if (!text) {
+      out.innerHTML = `<div class="placeholder">Please paste your resume first.</div>`;
+      return;
+    }
+    const r = analyze(text);
+    const color = r.score >= 75 ? "#10b981" : r.score >= 50 ? "#f59e0b" : "#ef4444";
+
+    out.innerHTML = `
+      <div class="results">
+        <div class="section">
+          <div class="score-row">
+            <span><strong>🏆 Resume Score</strong></span>
+            <span class="score">${r.score}<small>/100</small></span>
+          </div>
+          <div class="progress"><div id="bar" style="background:${color}"></div></div>
+        </div>
+
+        <div class="section">
+          <h3>💡 Skills Found</h3>
+          ${r.skills.length
+            ? `<div class="chips">${r.skills.map(s=>`<span class="chip">${s}</span>`).join("")}</div>`
+            : `<p style="color:#94a3b8;font-size:0.9rem;">No technical skills detected.</p>`}
+        </div>
+
+        <div class="section">
+          <h3>✅ Strengths</h3>
+          ${r.strengths.length
+            ? `<ul class="list strengths">${r.strengths.map(s=>`<li>${s}</li>`).join("")}</ul>`
+            : `<p style="color:#94a3b8;font-size:0.9rem;">No notable strengths detected yet.</p>`}
+        </div>
+
+        <div class="section">
+          <h3>🛠️ Suggestions</h3>
+          ${r.suggestions.length
+            ? `<ul class="list suggestions">${r.suggestions.map(s=>`<li>${s}</li>`).join("")}</ul>`
+            : `<p style="color:#10b981;font-size:0.9rem;">Looks great — no major suggestions!</p>`}
+        </div>
+      </div>
+    `;
+    requestAnimationFrame(() => { document.getElementById("bar").style.width = r.score + "%"; });
+  }
+
+  function clearAll() {
+    document.getElementById("resume").value = "";
+    document.getElementById("output").innerHTML =
+      `<div class="placeholder">Your results will appear here once you analyze a resume.</div>`;
+  }
+</script>
+</body>
+</html>
